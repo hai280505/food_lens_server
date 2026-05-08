@@ -1,0 +1,55 @@
+version: "3.9"
+
+services:
+  # ── MySQL Database ──
+  db:
+    image: mysql:8.0
+    container_name: food_lens_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: food_recognition
+      MYSQL_USER: food_user
+      MYSQL_PASSWORD: food_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - food_lens_net
+
+  # ── FastAPI Application ──
+  api:
+    build: .
+    container_name: food_lens_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: food_user
+      DB_PASSWORD: food_password
+      DB_NAME: food_recognition
+      JWT_SECRET_KEY: change-me-in-production-use-long-random-string
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    networks:
+      - food_lens_net
+
+volumes:
+  mysql_data:
+
+networks:
+  food_lens_net:
+    driver: bridge
